@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Little Republic</title>
+<meta name="claude:search" content="Little Republic is a small nation-building game for phones. You collect taxes, construct buildings and advance month by month. A built-in mod menu adds money, gives unlimited funds, free building, more citizens and full happiness.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: treasury on top, stats, build list, fixed bottom bar; mod menu as bottom sheet */
+:root{--bg:#eef1f8;--card:#fff;--fg:#161a2b;--mute:#5b6178;--accent:#4a47c9;--on:#fff;--gold:#8a6100;--line:#d9ddea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0f1a;--card:#171a2a;--fg:#eceefa;--mute:#9aa0bb;--accent:#8b88ff;--on:#0d0f1a;--gold:#f2c14e;--line:#2a2e45;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0f1a;--card:#171a2a;--fg:#eceefa;--mute:#9aa0bb;--accent:#8b88ff;--on:#0d0f1a;--gold:#f2c14e;--line:#2a2e45;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+main{max-width:480px;margin:0 auto;padding-block:16px 160px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+h1,h2,.money{font-family:'Space Grotesk',system-ui,sans-serif;margin:0}
+h1{font-size:22px}h2{font-size:16px}
+header,.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.page[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.money{font-size:34px;color:var(--gold);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mute{color:var(--mute);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats b{display:block;font-size:18px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+button{font:600 14px Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:10px 14px;min-height:42px;cursor:pointer}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number]{flex:1;min-width:0;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+footer button{display:block;width:100%;max-width:448px;margin:0 auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:85%;overflow:auto;z-index:5;background:var(--card);border-top:3px solid var(--accent);border-radius:16px 16px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;box-shadow:0 -8px 30px #0006}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:448px;margin:8px auto 0}
+footer .tabs button{margin:0;padding:8px 2px;font-size:13px}
+footer .tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.page{display:flex;flex-direction:column;gap:12px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--accent)}
+.flag{width:40px;height:28px;border-radius:4px;border:1px solid var(--line);flex:none;padding:0;min-height:0}
+#name{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--fg);font:700 20px 'Space Grotesk',system-ui,sans-serif}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label.row{min-height:36px}label input{width:20px;height:20px;accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header><button class="flag" id="flag" aria-label="Change flag colors"></button><input id="name" maxlength="28" aria-label="Nation name"><button class="pri" id="openMod">Mod menu</button></header>
+<section class="card"><div class="mute">Treasury</div><div class="money" id="money"></div><div class="mute" id="income"></div></section>
+<div class="page" data-page="home">
+<section class="stats">
+<div class="card"><span class="mute">Citizens</span><b id="pop"></b></div>
+<div class="card"><span class="mute">Happiness</span><b id="happy"></b></div>
+<div class="card"><span class="mute">Month</span><b id="month"></b></div>
+</section>
+<section class="card"><h2>State of the nation</h2><div id="meters" style="margin-top:10px"></div></section>
+<section class="card" id="event" hidden><h2 id="evTitle"></h2><p id="evText" class="mute"></p><div class="grid" id="evBtns"></div></section>
+</div>
+<div class="page" data-page="economy" hidden>
+<section class="card"><div class="row"><h2>Tax rate</h2><b id="taxv"></b></div><input type="range" id="tax" min="0" max="50"><div class="mute">Above 15% makes people unhappy. Below 15% cheers them up.</div></section>
+<section class="card" id="builds" style="display:flex;flex-direction:column;gap:14px"><h2>Build</h2></section>
+</div>
+<div class="page" data-page="laws" hidden><section class="card" id="laws" style="display:flex;flex-direction:column;gap:14px"><h2>Laws</h2></section></div>
+<div class="page" data-page="world" hidden>
+<section class="card" id="world" style="display:flex;flex-direction:column;gap:14px"><h2>Neighbours</h2></section>
+<section class="card row"><div><b>Army</b> <span class="mute" id="army"></span><div class="mute">Recruit 100 soldiers. $2 upkeep each a month.</div></div><button id="recruit"></button></section>
+<button id="reset">Start a new nation</button></div>
+<div class="mute" id="news" aria-live="polite">Run your nation, then go to the next month.</div>
+</main>
+<footer><button class="pri" id="next">Next month</button><nav class="tabs"><button data-tab="home" aria-pressed="true">Nation</button><button data-tab="economy" aria-pressed="false">Economy</button><button data-tab="laws" aria-pressed="false">Laws</button><button data-tab="world" aria-pressed="false">World</button></nav></footer>
+<div id="sheet" role="dialog" aria-label="Mod menu" hidden>
+<div class="row"><h2>Mod menu</h2><button id="closeMod">Close</button></div>
+<div class="grid"><button data-add="1000">+ $1,000</button><button data-add="100000">+ $100,000</button><button data-add="1000000">+ $1 million</button><button data-add="1000000000">+ $1 billion</button></div>
+<div class="row"><input type="number" id="amt" min="0" placeholder="Any amount" aria-label="Amount of money"><button class="pri" id="addAmt">Add money</button></div>
+<label class="row">Unlimited money<input type="checkbox" id="inf"></label>
+<label class="row">Free building<input type="checkbox" id="free"></label>
+<div class="grid"><button id="addPop">+ 1,000 citizens</button><button id="maxHappy">Max happiness</button></div>
+</div>
+<script>
+const B=[["farm","Farm",300,"+$60 a month"],["house","Housing",500,"+50 citizens"],["park","Park",700,"+8 happiness"],["factory","Factory",2000,"+$400 a month, −4 happiness"],["bank","Central bank",10000,"+$2,500 a month"]];
+const fresh=()=>({money:1000,pop:100,happy:70,month:1,tax:15,name:"Little Republic",flag:0,army:0,laws:{},rel:[50,50,50],ev:-1,inf:false,free:false,own:{}});
+let s=fresh();
+try{const v=JSON.parse(localStorage.getItem("lr"));if(v&&v.own)s=Object.assign(s,v)}catch(e){}
+const $=id=>document.getElementById(id), n=id=>s.own[id]||0;
+const LAWS=[["school","Free schooling",100,3],["health","Public healthcare",150,5],["fest","National festivals",60,2]];
+const NB=["Veloria","Kestmark","Oruna"], allies=()=>(s.rel||[]).filter(r=>r>=80).length;
+const FLAGS=[["#4a47c9","#f2c14e"],["#0f7b6c","#eeeeee"],["#b8323f","#1d2b53"],["#1d6fb8","#f28c38"]];
+const EV=[["Drought","Farms are struggling after a dry season.",["Pay for relief ($500)",500,6],["Let them cope",0,-8]],
+["Workers strike","Factory workers want better pay.",["Raise wages ($800)",800,5],["Refuse",0,-7]],
+["Independence day","Citizens ask for a celebration.",["Hold a parade ($300)",300,8],["Skip it",0,-4]],
+["Old bridge","The main bridge is cracking.",["Repair it ($600)",600,3],["Wait",0,-5]]];
+const cash=v=>(v<0?"−$":"$")+Math.abs(Math.round(v)).toLocaleString("en-US");
+const income=()=>Math.round(s.pop*s.tax/10+n("farm")*60+n("factory")*400+n("bank")*2500+allies()*300-s.army*2-LAWS.reduce((t,l)=>t+(s.laws[l[0]]?l[2]:0),0));
+const cost=b=>Math.round(b[2]*Math.pow(1.15,n(b[0])));
+const clamp=v=>Math.max(0,Math.min(100,v));
+for(const b of B){const d=document.createElement("div");d.className="row";d.innerHTML=`<div><b>${b[1]}</b> <span class="mute" id="c_${b[0]}"></span><div class="mute">${b[3]}</div></div><button id="b_${b[0]}"></button>`;$("builds").append(d)}
+function draw(){
+ $("money").textContent=s.inf?"$ ∞":cash(s.money);
+ $("income").textContent="+"+cash(income())+" next month";
+ $("pop").textContent=s.pop.toLocaleString("en-US");
+ $("happy").textContent=Math.round(s.happy)+"%";
+ $("month").textContent=s.month;
+ $("tax").value=s.tax;$("taxv").textContent=s.tax+"%";
+ $("inf").checked=s.inf;$("free").checked=s.free;
+ for(const b of B){const c=cost(b),btn=$("b_"+b[0]);$("c_"+b[0]).textContent="owned "+n(b[0]);btn.textContent=s.free?"Free":cash(c);btn.disabled=!(s.free||s.inf||s.money>=c)}
+ if(document.activeElement!==$("name"))$("name").value=s.name;
+ const f=FLAGS[s.flag%4];$("flag").style.background=`linear-gradient(${f[0]} 50%,${f[1]} 50%)`;
+ $("income").textContent=(income()<0?"":"+")+cash(income())+" next month";
+ $("meters").innerHTML=[["Happiness",s.happy],["Economy",Math.min(100,income()/50)],["Military",Math.min(100,s.army/20)],["Diplomacy",(s.rel[0]+s.rel[1]+s.rel[2])/3]].map(m=>`<div class="row"><span>${m[0]}</span><b>${Math.max(0,Math.round(m[1]))}%</b></div><div class="bar"><i style="width:${Math.max(0,m[1])}%"></i></div>`).join("");
+ for(const l of LAWS)$("l_"+l[0]).textContent=s.laws[l[0]]?"Repeal":"Pass";
+ NB.forEach((x,i)=>{$("r_"+i).textContent=(s.rel[i]>=80?"Ally":"Relations")+" "+s.rel[i]+"%";$("g_"+i).disabled=s.rel[i]>=100||!(s.inf||s.money>=400)});
+ $("army").textContent=s.army.toLocaleString("en-US")+" soldiers";$("recruit").textContent=s.free?"Free":"$500";$("recruit").disabled=!(s.free||s.inf||s.money>=500);
+ const e=EV[s.ev];$("event").hidden=!e;
+ if(e){$("evTitle").textContent=e[0];$("evText").textContent=e[1];$("evBtns").replaceChildren(...[e[2],e[3]].map(o=>{const b=document.createElement("button");b.textContent=o[0];b.disabled=!s.inf&&o[1]>0&&s.money<o[1];b.onclick=()=>{if(!s.inf)s.money-=o[1];s.happy=clamp(s.happy+o[2]);s.ev=-1;$("news").textContent=e[0]+" handled.";draw()};return b}))}
+ try{localStorage.setItem("lr",JSON.stringify(s))}catch(e){}
+}
+for(const b of B)$("b_"+b[0]).onclick=()=>{const c=cost(b);if(!s.free&&!s.inf){if(s.money<c)return;s.money-=c}s.own[b[0]]=n(b[0])+1;if(b[0]==="house")s.pop+=50;if(b[0]==="park")s.happy=clamp(s.happy+8);if(b[0]==="factory")s.happy=clamp(s.happy-4);$("news").textContent=b[1]+" built.";draw()};
+for(const l of LAWS){const d=document.createElement("div");d.className="row";d.innerHTML=`<div><b>${l[1]}</b><div class="mute">$${l[2]} a month, +${l[3]} happiness each month</div></div><button id="l_${l[0]}"></button>`;$("laws").append(d);d.querySelector("button").onclick=()=>{s.laws[l[0]]=!s.laws[l[0]];draw()}}
+NB.forEach((x,i)=>{const d=document.createElement("div");d.className="row";d.innerHTML=`<div><b>${x}</b><div class="mute" id="r_${i}"></div></div><button id="g_${i}">Send gift $400</button>`;$("world").append(d);d.querySelector("button").onclick=()=>{if(!s.inf)s.money-=400;s.rel[i]=Math.min(100,s.rel[i]+10);$("news").textContent=x+" thanks you for the gift.";draw()}});
+$("recruit").onclick=()=>{if(!s.free&&!s.inf)s.money-=500;s.army+=100;draw()};
+$("name").oninput=e=>{s.name=e.target.value;draw()};
+$("flag").onclick=()=>{s.flag=(s.flag+1)%4;draw()};
+document.querySelectorAll("[data-tab]").forEach(t=>t.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",x===t));document.querySelectorAll("[data-page]").forEach(p=>p.hidden=p.dataset.page!==t.dataset.tab);scrollTo(0,0)});
+$("tax").oninput=e=>{s.tax=+e.target.value;draw()};
+$("next").onclick=()=>{const got=income();s.money+=got;s.month++;s.happy=clamp(s.happy+(15-s.tax)/3+LAWS.reduce((t,l)=>t+(s.laws[l[0]]?l[3]:0),0)-2);if(s.ev<0&&s.month%3===0)s.ev=Math.floor(Math.random()*EV.length);const move=Math.round(s.pop*(s.happy-50)/1000);s.pop=Math.max(10,s.pop+move);$("news").textContent=`Collected ${cash(got)}. ${Math.abs(move)} people ${move<0?"left":"moved in"}.`;draw()};
+const add=v=>{if(!(v>0))return;s.money=Math.min(s.money+v,1e15);$("news").textContent="Added "+cash(v)+".";draw()};
+document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>add(+b.dataset.add));
+$("addAmt").onclick=()=>{add(+$("amt").value);$("amt").value=""};
+$("inf").onchange=e=>{s.inf=e.target.checked;draw()};
+$("free").onchange=e=>{s.free=e.target.checked;draw()};
+$("addPop").onclick=()=>{s.pop+=1000;draw()};
+$("maxHappy").onclick=()=>{s.happy=100;draw()};
+$("openMod").onclick=()=>{$("sheet").hidden=false};
+$("closeMod").onclick=()=>{$("sheet").hidden=true};
+let armed=false;
+$("reset").onclick=e=>{if(!armed){armed=true;e.target.textContent="Tap again to erase this nation";return}armed=false;e.target.textContent="Start a new nation";s=fresh();draw()};
+$("sheet").style.display="";
+const st=document.createElement("style");st.textContent="#sheet[hidden]{display:none!important}";document.head.append(st);
+draw();
+</script>
+</body>
+</html>
